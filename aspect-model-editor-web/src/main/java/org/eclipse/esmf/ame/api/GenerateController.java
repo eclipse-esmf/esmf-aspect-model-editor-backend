@@ -112,7 +112,7 @@ public class GenerateController {
     */
    @Post( uri = "/aasx", consumes = MediaType.MULTIPART_FORM_DATA )
    @Produces( MediaTypeExtension.APPLICATION_AASX )
-   public HttpResponse<String> generateAasx( @Header( ApplicationConstants.Headers.URI ) final Optional<String> optionalUri,
+   public HttpResponse<byte[]> generateAasx( @Header( ApplicationConstants.Headers.URI ) final Optional<String> optionalUri,
          @Part( "aspectModel" ) final CompletedFileUpload aspectModel ) {
       final URI uri = parseAndValidateUri( optionalUri );
       return HttpResponse.ok( generateService.generateAASXFile( aspectModel, uri ) );
