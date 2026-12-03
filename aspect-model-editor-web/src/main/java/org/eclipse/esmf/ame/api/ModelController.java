@@ -338,7 +338,7 @@ public class ModelController {
     * @param setNewVersion set new Version for Aspect Models
     * @return A list of Aspect Models that are migrated or not.
     */
-   @Post( uri = "migrate-workspace" )
+   @Post( uri = "migrate-workspace", consumes = MediaType.ALL )
    public HttpResponse<MigrationResult> migrateWorkspace( @QueryValue( defaultValue = "false" ) final boolean setNewVersion ) {
       return HttpResponse.ok( aspectModelMigrator.migrateWorkspace( modelService.getAllNamespaces(), setNewVersion,
             modelService.getModelPath() ) );

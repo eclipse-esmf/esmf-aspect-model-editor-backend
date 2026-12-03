@@ -98,7 +98,7 @@ public class PackageController {
     * @param workspace - The workspace to back up, the active workspace if empty.
     * @return HttpStatus 201 if the backup succeeded.
     */
-   @Post( "/backup-workspace" )
+   @Post( uri = "/backup-workspace", consumes = MediaType.ALL )
    public HttpResponse<String> backupWorkspace( @QueryValue( ApplicationConstants.Headers.WORKSPACE ) final Optional<String> workspace ) {
       packageService.backupWorkspace( workspace.orElse( null ) );
       return HttpResponse.status( HttpStatus.CREATED );
