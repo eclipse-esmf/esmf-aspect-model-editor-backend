@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
 import org.eclipse.esmf.ame.exceptions.GenerationException;
@@ -36,6 +37,7 @@ import io.micronaut.http.multipart.CompletedFileUpload;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -45,6 +47,9 @@ import tools.jackson.dataformat.yaml.YAMLFactory;
 class GenerateServiceTest {
    @Inject
    private GenerateService generateService;
+
+   @TempDir
+   Path tempDir;
 
    private static final Path resourcesPath = Path.of( "src", "test", "resources", "services" );
    private static final Path eclipseTestPath = Path.of( resourcesPath.toString(), "org.eclipse.esmf.example", "1.0.0" );
@@ -470,9 +475,19 @@ class GenerateServiceTest {
       final CompletedFileUpload mockedZipFile = MockFileUpload.create( "TestArchive.ttl", testModelForService,
             MediaType.of( MediaType.MULTIPART_FORM_DATA ) );
 
-      final String payload = generateService.generateAASXFile( mockedZipFile, URI.create( "blob:///" + toUriPath( storagePath ) ) );
+      final byte[] payload = generateService.generateAASXFile( mockedZipFile, URI.create( "blob:///" + toUriPath( storagePath ) ) );
 
-      assertTrue( payload.contains( "aasx" ) );
+      final Path archive = Files.write( tempDir.resolve( "model.aasx" ), payload );
+      try ( ZipFile zip = new ZipFile( archive.toFile() ) ) {
+         assertTrue( zip.size() > 0 );
+         assertTrue( zip.stream().anyMatch( entry -> entry.getName().startsWith( "aasx/" ) ) );
+         final var entries = zip.entries();
+         while ( entries.hasMoreElements() ) {
+            try ( var entryStream = zip.getInputStream( entries.nextElement() ) ) {
+               entryStream.readAllBytes();
+            }
+         }
+      }
    }
 
    @Test
