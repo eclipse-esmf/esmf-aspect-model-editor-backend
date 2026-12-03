@@ -40,7 +40,9 @@ runs:
         jdeps --multi-release base --ignore-missing-deps --print-module-deps \
           "$TARGET/aspect-model-editor-runtime-$VERSION.jar" || true
 
-        jlink --no-header-files --no-man-pages --strip-debug --compress=zip-6 \
+        # --generate-cds-archive provides the base CDS archive required by the dynamic AppCDS archive
+        # (-XX:+AutoCreateSharedArchive) that the desktop app enables to speed up backend startup.
+        jlink --no-header-files --no-man-pages --strip-debug --compress=zip-6 --generate-cds-archive \
           --add-modules java.se,jdk.unsupported,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.zipfs,jdk.management,jdk.attach,jdk.jfr \
           --output "$TARGET/jlink-runtime"
 
@@ -56,17 +58,30 @@ runs:
         TARGET: aspect-model-editor-runtime/target
       run: |
         input="$TARGET/jpackage-input"
+        classpath_file="$RUNNER_TEMP/runtime-classpath.txt"
+        mvn -B -q -pl aspect-model-editor-runtime dependency:build-classpath \
+          -DincludeArtifactIds=zstd-jni,jna,truffle-api -Dmdep.outputFile="$classpath_file"
         classpath_jar() {
-          mvn dependency:build-classpath -DincludeArtifactIds="$1" \
-            | grep -E '\.jar$' | tr ';' '\n' | tr '\\' '/' | grep "/$1-[0-9][^/]*\.jar$" | head -n 1
+          tr ';' '\n' < "$classpath_file" | tr '\\' '/' | grep "/$1-[0-9][^/]*\.jar$" | head -n 1 || true
         }
+        require_jar() {
+          local jar
+          jar=$(classpath_jar "$1")
+          if [ -z "$jar" ]; then
+            echo "::error::$1 not found on the runtime classpath" >&2
+            exit 1
+          fi
+          echo "$jar"
+        }
+        jna_jar=$(require_jar jna)
+        truffle_jar=$(require_jar truffle-api)
         zstd_jar=$(classpath_jar zstd-jni)
-        jna_jar=$(classpath_jar jna)
-        truffle_jar=$(classpath_jar truffle-api)
 
-        # zstd-jni loads libzstd-jni-<version>.dll from java.library.path
-        zstd_lib="$(basename "$zstd_jar" .jar | sed 's/^zstd-jni-/libzstd-jni-/').dll"
-        unzip -j "$zstd_jar" "win/amd64/$zstd_lib" -d "$input"
+        # zstd-jni (only if present) loads libzstd-jni-<version>.dll from java.library.path
+        if [ -n "$zstd_jar" ]; then
+          zstd_lib="$(basename "$zstd_jar" .jar | sed 's/^zstd-jni-/libzstd-jni-/').dll"
+          unzip -j "$zstd_jar" "win/amd64/$zstd_lib" -d "$input"
+        fi
         # JNA loads jnidispatch.dll from jna.boot.library.path
         unzip -j "$jna_jar" "com/sun/jna/win32-x86-64/jnidispatch.dll" -d "$input"
         # Truffle loads truffleattach.dll from <polyglot.engine.resourcePath.engine.libtruffleattach>/bin
