@@ -109,12 +109,13 @@ class GenerateControllerTest {
    @Test
    void testGenerateAasxSuccess() {
       final CompletedFileUpload upload = MockFileUpload.create( "model.ttl" );
-      when( generateService.generateAASXFile( eq( upload ), any( URI.class ) ) ).thenReturn( "aasx-content" );
+      final byte[] expectedBytes = { 0x50, 0x4b, (byte) 0xff, 0x00 };
+      when( generateService.generateAASXFile( eq( upload ), any( URI.class ) ) ).thenReturn( expectedBytes );
 
-      final HttpResponse<String> response = controller.generateAasx( Optional.of( VALID_URI ), upload );
+      final HttpResponse<byte[]> response = controller.generateAasx( Optional.of( VALID_URI ), upload );
 
       assertEquals( HttpStatus.OK, response.getStatus() );
-      assertEquals( "aasx-content", response.body() );
+      assertArrayEquals( expectedBytes, response.body() );
    }
 
    @Test

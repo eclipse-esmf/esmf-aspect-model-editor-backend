@@ -123,7 +123,7 @@ public class GenerateService {
       return generator.generateJson();
    }
 
-   public String generateAASXFile( final CompletedFileUpload aspectModelFile, final URI uri ) {
+   public byte[] generateAASXFile( final CompletedFileUpload aspectModelFile, final URI uri ) {
       final InputStream inputStream = openInputStreamFromUpload( aspectModelFile );
       final AspectModel aspectModel = aspectModelLoader.load( inputStream, uri );
       final org.eclipse.esmf.metamodel.Aspect aspect = extractAspect( aspectModel, uri );
@@ -131,7 +131,7 @@ public class GenerateService {
       final AspectModelAasGenerator generator = new AspectModelAasGenerator( aspect,
             AasGenerationConfigBuilder.builder().format( AasFileFormat.AASX ).build() );
 
-      return new String( generator.getContent() );
+      return generator.getContent();
    }
 
    public String generateAasXmlFile( final CompletedFileUpload aspectModelFile, final URI uri ) {
