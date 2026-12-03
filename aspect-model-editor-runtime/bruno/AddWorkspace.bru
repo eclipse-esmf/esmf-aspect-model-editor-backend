@@ -24,6 +24,8 @@ tests {
   test("Response contains added workspace", function() {
     const data = res.getBody();
     expect(data.workspaces).to.be.an("array");
-    expect(data.workspaces).to.include("/tmp/test-workspace");
+    // The backend stores absolute, OS-specific paths (e.g. "D:\tmp\test-workspace" on Windows)
+    const normalized = data.workspaces.map(p => p.replace(/\\/g, "/"));
+    expect(normalized.some(p => p.endsWith("/tmp/test-workspace"))).to.be.true;
   });
 }
