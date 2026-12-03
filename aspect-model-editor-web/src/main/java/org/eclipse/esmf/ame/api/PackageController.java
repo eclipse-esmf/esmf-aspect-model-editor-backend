@@ -94,7 +94,7 @@ public class PackageController {
     *
     * @return HttpStatus 201 if the backup succeeded.
     */
-   @Post( "/backup-workspace" )
+   @Post( uri = "/backup-workspace", consumes = MediaType.ALL )
    public HttpResponse<String> backupWorkspace() {
       packageService.backupWorkspace();
       return HttpResponse.status( HttpStatus.CREATED );
