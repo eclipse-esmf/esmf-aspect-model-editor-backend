@@ -1,0 +1,31 @@
+meta {
+  name: AddWorkspace
+  type: http
+  seq: 66
+}
+
+post {
+  url: http://localhost:{{port}}/ame/api/workspaces
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "path": "/tmp/test-workspace"
+  }
+}
+
+tests {
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  
+  test("Response contains added workspace", function() {
+    const data = res.getBody();
+    expect(data.workspaces).to.be.an("array");
+    // The backend stores absolute, OS-specific paths (e.g. "D:\tmp\test-workspace" on Windows)
+    const normalized = data.workspaces.map(p => p.replace(/\\/g, "/"));
+    expect(normalized.some(p => p.endsWith("/tmp/test-workspace"))).to.be.true;
+  });
+}

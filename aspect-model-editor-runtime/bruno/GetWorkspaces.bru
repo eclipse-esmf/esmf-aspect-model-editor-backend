@@ -1,0 +1,24 @@
+meta {
+  name: GetWorkspaces
+  type: http
+  seq: 65
+}
+
+get {
+  url: http://localhost:{{port}}/ame/api/workspaces
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  
+  test("Response contains the workspaces", function() {
+    const data = res.getBody();
+    expect(data).to.have.property("workspaces");
+    expect(data.workspaces).to.be.an("array");
+    expect(data.workspaces.length).to.be.at.least(1);
+  });
+}

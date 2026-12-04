@@ -17,15 +17,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import org.eclipse.esmf.ame.config.TestConfig;
 import org.eclipse.esmf.ame.exceptions.AspectModelBatchLoadException;
 import org.eclipse.esmf.ame.services.models.AspectModelResult;
 import org.eclipse.esmf.ame.services.models.FileEntry;
 import org.eclipse.esmf.ame.services.models.FileInformation;
+import org.eclipse.esmf.ame.services.workspace.WorkspaceConfigService;
 import org.eclipse.esmf.aspectmodel.loader.AspectModelLoader;
 import org.eclipse.esmf.aspectmodel.resolver.FileSystemStrategy;
 import org.eclipse.esmf.aspectmodel.urn.AspectModelUrn;
@@ -35,6 +39,7 @@ import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.annotation.Property;
 import io.micronaut.context.annotation.Replaces;
 import io.micronaut.context.annotation.Requires;
+import io.micronaut.json.JsonMapper;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -70,6 +75,15 @@ class ModelServiceIgnoreMissingTest {
       @Replaces( bean = Path.class )
       public Path modelPath() {
          return Path.of( "src", "test", "resources", "services", "workspace-with-missing-references" ).toAbsolutePath();
+      }
+
+      @Bean
+      @Singleton
+      @Replaces( value = WorkspaceConfigService.class, factory = TestConfig.class )
+      public WorkspaceConfigService workspaceConfigService() throws IOException {
+         final Path tempConfig = Files.createTempFile( "test-workspaces-", ".json" );
+         tempConfig.toFile().deleteOnExit();
+         return new WorkspaceConfigService( tempConfig, modelPath(), JsonMapper.createDefault() );
       }
    }
 

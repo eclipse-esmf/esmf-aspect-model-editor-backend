@@ -1,0 +1,25 @@
+meta {
+  name: DeleteWorkspace
+  type: http
+  seq: 68
+}
+
+delete {
+  url: http://localhost:{{port}}/ame/api/workspaces?path=/tmp/test-workspace
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  
+  test("Response workspace removed", function() {
+    const data = res.getBody();
+    expect(data.workspaces).to.be.an("array");
+    // The backend stores absolute, OS-specific paths (e.g. "D:\tmp\test-workspace" on Windows)
+    const normalized = data.workspaces.map(p => p.replace(/\\/g, "/"));
+    expect(normalized.some(p => p.endsWith("/tmp/test-workspace"))).to.be.false;
+  });
+}

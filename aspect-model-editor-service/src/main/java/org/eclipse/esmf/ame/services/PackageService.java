@@ -34,6 +34,7 @@ import org.eclipse.esmf.ame.exceptions.FileReadException;
 import org.eclipse.esmf.ame.exceptions.InvalidAspectModelException;
 import org.eclipse.esmf.ame.services.models.Version;
 import org.eclipse.esmf.ame.services.utils.ModelGroupingUtils;
+import org.eclipse.esmf.ame.services.workspace.WorkspaceConfigService;
 import org.eclipse.esmf.aspectmodel.AspectModelFile;
 import org.eclipse.esmf.aspectmodel.ValueParsingException;
 import org.eclipse.esmf.aspectmodel.edit.AspectChangeManager;
@@ -52,6 +53,7 @@ import org.eclipse.esmf.aspectmodel.urn.AspectModelUrn;
 import org.eclipse.esmf.aspectmodel.validation.services.AspectModelValidator;
 import org.eclipse.esmf.metamodel.AspectModel;
 
+import io.micronaut.core.annotation.Nullable;
 import io.micronaut.http.multipart.CompletedFileUpload;
 import jakarta.inject.Singleton;
 import org.apache.commons.io.IOUtils;
@@ -69,12 +71,27 @@ public class PackageService {
    private final AspectModelLoader aspectModelLoader;
    private final AspectModelValidator aspectModelValidator;
    private final Path modelPath;
+   private final @Nullable WorkspaceConfigService workspaceConfigService;
 
    public PackageService( final AspectModelLoader aspectModelLoader, final Path modelPath,
-         final AspectModelValidator aspectModelValidator ) {
+         final AspectModelValidator aspectModelValidator,
+         final @Nullable WorkspaceConfigService workspaceConfigService ) {
       this.aspectModelLoader = aspectModelLoader;
       this.modelPath = modelPath;
       this.aspectModelValidator = aspectModelValidator;
+      this.workspaceConfigService = workspaceConfigService;
+   }
+
+   public PackageService( final AspectModelLoader aspectModelLoader, final Path modelPath,
+         final AspectModelValidator aspectModelValidator ) {
+      this( aspectModelLoader, modelPath, aspectModelValidator, null );
+   }
+
+   private Path resolveWorkspace( final @Nullable String workspace ) {
+      if ( workspaceConfigService != null ) {
+         return workspaceConfigService.resolveTargetWorkspace( workspace );
+      }
+      return modelPath;
    }
 
    public byte[] exportPackage( final String aspectModelUrn ) {
@@ -83,8 +100,19 @@ public class PackageService {
    }
 
    public Map<String, List<Version>> importPackage( final CompletedFileUpload zipFile ) {
+      return importPackage( zipFile, null );
+   }
+
+   /**
+    * Imports the Aspect Model files of a package into a workspace.
+    *
+    * @param zipFile the package
+    * @param workspace the target workspace, {@code null} for the active workspace
+    * @return the imported models grouped by namespace and version
+    */
+   public Map<String, List<Version>> importPackage( final CompletedFileUpload zipFile, final @Nullable String workspace ) {
       try {
-         final ModelsRoot modelsRoot = new StructuredModelsRoot( modelPath );
+         final ModelsRoot modelsRoot = new StructuredModelsRoot( resolveWorkspace( workspace ) );
          final byte[] zipContent = IOUtils.toByteArray( zipFile.getInputStream() );
          final NamespacePackage namespacePackage = new NamespacePackage( zipContent, null );
 
@@ -96,7 +124,8 @@ public class PackageService {
 
          final List<File> list = saveAspectModelFiles( changeManager.aspectModelFiles() ).map( File::new ).toList();
 
-         return new ModelGroupingUtils( aspectModelLoader, aspectModelValidator ).groupModelsByNamespaceAndVersion( list );
+         return new ModelGroupingUtils( aspectModelLoader, aspectModelValidator,
+               workspaceConfigService != null ? workspaceConfigService::findSource : null ).groupModelsByNamespaceAndVersion( list );
       } catch ( final ValueParsingException | IOException e ) {
          if ( e instanceof ValueParsingException ) {
             throw new InvalidAspectModelException( "The structure inside the " + ApplicationConstants.FileExtensions.ZIP + " file does not match the expected format.", e );
@@ -141,16 +170,34 @@ public class PackageService {
    }
 
    public void backupWorkspace() {
+      backupWorkspace( null );
+   }
+
+   /**
+    * Creates a backup zip of all Turtle files of a workspace inside the workspace.
+    *
+    * @param workspace the workspace, {@code null} for the active workspace
+    */
+   public void backupWorkspace( final @Nullable String workspace ) {
+      backupDirectory( resolveWorkspace( workspace ) );
+   }
+
+   /**
+    * Creates a backup zip of all Turtle files of a workspace directory inside the directory.
+    *
+    * @param targetModelPath the workspace directory
+    */
+   public void backupDirectory( final Path targetModelPath ) {
       try {
          final String timestamp = LocalDateTime.now().format( BACKUP_TIMESTAMP_FORMAT );
-         final String zipFileName = modelPath.resolve( "backup-" + timestamp + ApplicationConstants.FileExtensions.ZIP ).toString();
+         final String zipFileName = targetModelPath.resolve( "backup-" + timestamp + ApplicationConstants.FileExtensions.ZIP ).toString();
 
          try ( final ZipOutputStream zos = new ZipOutputStream( new FileOutputStream( zipFileName ) );
-               final Stream<Path> paths = Files.walk( modelPath ) ) {
+               final Stream<Path> paths = Files.walk( targetModelPath ) ) {
 
             paths.filter( Files::isRegularFile ).filter( path -> path.toString().endsWith( ApplicationConstants.FileExtensions.TTL ) ).forEach( filePath -> {
                try {
-                  final ZipEntry zipEntry = new ZipEntry( modelPath.relativize( filePath ).toString() );
+                  final ZipEntry zipEntry = new ZipEntry( targetModelPath.relativize( filePath ).toString() );
                   zos.putNextEntry( zipEntry );
                   Files.copy( filePath, zos );
                   zos.closeEntry();

@@ -29,6 +29,7 @@ import java.util.Optional;
 import org.eclipse.esmf.ame.model.ModelReference;
 import org.eclipse.esmf.ame.model.ReferenceReport;
 
+import io.micronaut.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -208,6 +209,24 @@ class WorkspaceReferenceServiceTest {
    void emptyOrMissingWorkspaceHasNoFiles() {
       assertTrue( new WorkspaceReferenceService( workspace.resolve( "missing" ) ).listWorkspaceFiles().isEmpty() );
       assertTrue( service.findNamespaceReferences( "org.example.a", "1.0.0" ).deletable() );
+   }
+
+   @Test
+   void listsTheFilesOfAllWorkspaces() throws IOException {
+      final Path second = Files.createDirectories( workspace.resolve( "second" ) );
+      final Path defaultWorkspace = Files.createDirectories( workspace.resolve( "default" ) );
+      providerA( defaultWorkspace );
+      final WorkspaceConfigService configService = new WorkspaceConfigService( workspace.resolve( "workspaces.json" ),
+            defaultWorkspace, JsonMapper.createDefault() );
+      final WorkspaceReferenceService workspaceAware = new WorkspaceReferenceService( defaultWorkspace, configService );
+
+      assertEquals( 1, workspaceAware.listWorkspaceFiles().size() );
+
+      configService.addWorkspace( second.toString() );
+
+      assertEquals( defaultWorkspace.toAbsolutePath().normalize(), workspaceAware.getDefaultModelPath() );
+      assertEquals( 1, workspaceAware.listWorkspaceFiles().size() );
+      assertTrue( workspaceAware.listWorkspaceFiles( second ).isEmpty() );
    }
 
    @Test
