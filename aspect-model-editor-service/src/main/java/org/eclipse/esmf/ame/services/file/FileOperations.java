@@ -193,7 +193,7 @@ public class FileOperations {
                return;
             }
             for ( final Path systemFile : content ) {
-               Files.deleteIfExists( systemFile );
+               Files.deleteIfExists( requireSafePath( systemFile ) );
             }
          }
          Files.deleteIfExists( directory );
@@ -210,10 +210,10 @@ public class FileOperations {
     * @throws FileHandlingException if the path contains traversal sequences
     */
    static Path requireSafePath( @Nonnull final Path path ) {
-      final Path normalized = path.toAbsolutePath().normalize();
-      if ( normalized.toString().contains( ".." ) ) {
+      final String normalized = path.toAbsolutePath().normalize().toString();
+      if ( normalized.contains( ".." ) ) {
          throw new FileHandlingException( "Invalid path: contains path traversal patterns: " + path );
       }
-      return normalized;
+      return Path.of( normalized );
    }
 }
