@@ -75,6 +75,7 @@ public class GithubSourceService {
 
    private static final Logger LOG = LoggerFactory.getLogger( GithubSourceService.class );
    private static final Pattern SHA_PATTERN = Pattern.compile( "[0-9a-f]{40}" );
+   private static final Pattern SAFE_ID = Pattern.compile( "[A-Za-z0-9_.\\-]+" );
    private static final String USER_AGENT = "esmf-aspect-model-editor";
    private static final String STAGING_PREFIX = ".staging-";
    private static final String OLD_PREFIX = ".old-";
@@ -167,15 +168,16 @@ public class GithubSourceService {
    public GithubSourceStatus sync( final String id, final @Nullable String token ) {
       synchronized ( locks.computeIfAbsent( id, key -> new Object() ) ) {
          final GithubSourceConfig source = workspaceConfigService.getGithubSource( id );
+         final String sourceId = requireSafeId( source.id() );
          try {
             final String effectiveToken = effectiveToken( token );
             final String sha = fetchCommitSha( source, effectiveToken );
             final Path cache = workspaceConfigService.getGithubCachePath();
             Files.createDirectories( cache );
-            cleanupLeftovers( cache, id );
+            cleanupLeftovers( cache, sourceId );
 
-            final Path archive = Files.createTempFile( cache, STAGING_PREFIX + id + "-", ".zip" );
-            final Path staging = cache.resolve( STAGING_PREFIX + id + "-" + System.nanoTime() );
+            final Path archive = requireWithin( cache, Files.createTempFile( cache, STAGING_PREFIX + sourceId + "-", ".zip" ) );
+            final Path staging = requireWithin( cache, cache.resolve( STAGING_PREFIX + sourceId + "-" + System.nanoTime() ) );
             try {
                download( archiveUri( source, sha ), effectiveToken, archive );
                final int files = extract( archive, source.directory(), staging );
@@ -183,7 +185,7 @@ public class GithubSourceService {
                writeMetadata( staging, new GithubSourceMetadata( sha, Instant.now().toString(), source.displayName() ) );
                // The source might have been removed or changed while downloading
                workspaceConfigService.getGithubSource( id );
-               replace( staging, workspaceConfigService.getGithubSourceDirectory( source ) );
+               replace( staging, requireWithin( cache, workspaceConfigService.getGithubSourceDirectory( source ) ) );
             } finally {
                Files.deleteIfExists( archive );
                deleteRecursively( staging );
@@ -405,11 +407,11 @@ public class GithubSourceService {
    }
 
    private void writeMetadata( final Path directory, final GithubSourceMetadata metadata ) throws IOException {
-      Files.write( directory.resolve( METADATA_FILE ), jsonMapper.writeValueAsBytes( metadata ) );
+      Files.write( requireWithin( directory, directory.resolve( METADATA_FILE ) ), jsonMapper.writeValueAsBytes( metadata ) );
    }
 
    private Optional<GithubSourceMetadata> readMetadata( final Path directory ) {
-      final Path file = directory.resolve( METADATA_FILE );
+      final Path file = requireWithin( directory, directory.resolve( METADATA_FILE ) );
       if ( !Files.isRegularFile( file ) ) {
          return Optional.empty();
       }
@@ -422,7 +424,8 @@ public class GithubSourceService {
    }
 
    private static void replace( final Path staging, final Path target ) throws IOException {
-      final Path old = target.resolveSibling( OLD_PREFIX + target.getFileName() + "-" + System.nanoTime() );
+      final Path parent = target.toAbsolutePath().normalize().getParent();
+      final Path old = requireWithin( parent, target.resolveSibling( OLD_PREFIX + target.getFileName() + "-" + System.nanoTime() ) );
       final boolean hadCopy = Files.exists( target );
       if ( hadCopy ) {
          Files.move( target, old, StandardCopyOption.ATOMIC_MOVE );
@@ -449,7 +452,8 @@ public class GithubSourceService {
       }
    }
 
-   private static void deleteRecursively( final Path path ) {
+   private static void deleteRecursively( final Path unsafePath ) {
+      final Path path = requireSafePath( unsafePath );
       if ( !Files.exists( path ) ) {
          return;
       }
@@ -460,6 +464,30 @@ public class GithubSourceService {
       } catch ( final IOException | UncheckedIOException e ) {
          LOG.warn( "Could not delete {}: {}", path, e.getMessage() );
       }
+   }
+
+   static String requireSafeId( final String id ) {
+      if ( id == null || id.contains( ".." ) || !SAFE_ID.matcher( id ).matches() ) {
+         throw new GithubSourceException( "Invalid GitHub source id: " + id );
+      }
+      return id;
+   }
+
+   static Path requireWithin( final Path root, final Path path ) {
+      final Path normalizedRoot = root.toAbsolutePath().normalize();
+      final Path normalized = requireSafePath( path );
+      if ( !normalized.startsWith( normalizedRoot ) ) {
+         throw new GithubSourceException( "Path " + path + " is outside of " + root );
+      }
+      return normalized;
+   }
+
+   private static Path requireSafePath( final Path path ) {
+      final Path normalized = path.toAbsolutePath().normalize();
+      if ( normalized.toString().contains( ".." ) ) {
+         throw new GithubSourceException( "Invalid path: " + path );
+      }
+      return normalized;
    }
 
    private static boolean isBlank( final @Nullable String value ) {

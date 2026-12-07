@@ -170,8 +170,18 @@ public class RefactoringHistoryService {
    }
 
    private Path entryDirectory( final String id ) {
-      final Path directory = historyPath.resolve( id ).normalize();
-      if ( !Objects.equals( directory.getParent(), historyPath.normalize() ) ) {
+      final String canonicalId;
+      try {
+         canonicalId = UUID.fromString( id ).toString();
+      } catch ( final IllegalArgumentException | NullPointerException e ) {
+         throw new IllegalArgumentException( "Invalid refactoring id: " + id, e );
+      }
+      if ( !canonicalId.equalsIgnoreCase( id ) ) {
+         throw new IllegalArgumentException( "Invalid refactoring id: " + id );
+      }
+      final Path base = historyPath.toAbsolutePath().normalize();
+      final Path directory = base.resolve( canonicalId ).normalize();
+      if ( !directory.startsWith( base ) || !Objects.equals( directory.getParent(), base ) ) {
          throw new IllegalArgumentException( "Invalid refactoring id: " + id );
       }
       return directory;
