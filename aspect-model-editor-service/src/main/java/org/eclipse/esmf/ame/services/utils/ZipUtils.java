@@ -39,7 +39,7 @@ public class ZipUtils {
 
       try ( final ZipOutputStream zos = new ZipOutputStream( outputStream ) ) {
          for ( final Map.Entry<Path, byte[]> entry : content.entrySet() ) {
-            final ZipEntry zipEntry = new ZipEntry( entry.getKey().toString() );
+            final ZipEntry zipEntry = new ZipEntry( entry.getKey().toString().replace( '\\', '/' ) );
             zos.putNextEntry( zipEntry );
 
             final byte[] bytes = entry.getValue();
