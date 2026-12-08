@@ -81,6 +81,22 @@ public class PluginManifestReader {
    }
 
    /**
+    * @param id a plugin id
+    * @return whether the id is a valid plugin id, which is also safe to use as a directory name
+    */
+   public static boolean isValidId( final String id ) {
+      return id != null && ID.matcher( id ).matches();
+   }
+
+   /**
+    * @param version a plugin version
+    * @return whether the version is a valid plugin version, which is also safe to use as a directory name
+    */
+   public static boolean isValidVersion( final String version ) {
+      return version != null && VERSION.matcher( version ).matches();
+   }
+
+   /**
     * Whether an extracted plugin has a backend part.
     *
     * @param pluginDirectory the directory the plugin archive was extracted to
@@ -107,13 +123,13 @@ public class PluginManifestReader {
    }
 
    private static void validateIdentity( final PluginManifest manifest, final List<String> problems ) {
-      if ( manifest.id() == null || !ID.matcher( manifest.id() ).matches() ) {
+      if ( !isValidId( manifest.id() ) ) {
          problems.add( "'id' must consist of 2 to 63 lowercase letters, digits and hyphens, e.g. 'example-import'" );
       }
       if ( manifest.name() == null || manifest.name().isBlank() ) {
          problems.add( "'name' is missing" );
       }
-      if ( manifest.version() == null || !VERSION.matcher( manifest.version() ).matches() ) {
+      if ( !isValidVersion( manifest.version() ) ) {
          problems.add( "'version' must start with a letter or digit and consist of letters, digits, '.', '+', '_' and '-', e.g. '1.0.0'" );
       }
       if ( manifest.pluginApiVersion() == null ) {
