@@ -95,7 +95,7 @@ public class GithubSourceController {
    /**
     * Checks whether the branch or tag of a source points to a newer commit than the local copy. Nothing is downloaded.
     */
-   @Post( "/{id}/check" )
+   @Post( uri = "/{id}/check", consumes = MediaType.ALL )
    public HttpResponse<GithubSourceStatus> checkSource( @PathVariable final String id,
          @Nullable @Header( ApplicationConstants.Headers.GITHUB_TOKEN ) final String token ) {
       return HttpResponse.ok( githubSourceService.check( id, token ) );
@@ -104,7 +104,7 @@ public class GithubSourceController {
    /**
     * Downloads the current state of the branch or tag and replaces the local copy.
     */
-   @Post( "/{id}/sync" )
+   @Post( uri = "/{id}/sync", consumes = MediaType.ALL )
    public HttpResponse<GithubSourceStatus> syncSource( @PathVariable final String id,
          @Nullable @Header( ApplicationConstants.Headers.GITHUB_TOKEN ) final String token ) {
       return HttpResponse.ok( githubSourceService.sync( id, token ) );

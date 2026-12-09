@@ -195,11 +195,13 @@ public class WorkspaceConfigService {
       if ( requested == null || requested.isBlank() ) {
          return defaultWorkspacePath;
       }
-      final Path normalized = validateAndNormalizePath( requested );
-      if ( !currentConfig.workspaces().contains( normalized.toString() ) ) {
-         throw new IllegalArgumentException( "Workspace is not registered: " + normalized );
-      }
-      return normalized;
+      final String normalized = validateAndNormalizePath( requested ).toString();
+      // Return the registered workspace from the configuration instead of the client-provided value
+      return currentConfig.workspaces().stream()
+            .filter( normalized::equals )
+            .findFirst()
+            .map( Path::of )
+            .orElseThrow( () -> new IllegalArgumentException( "Workspace is not registered: " + normalized ) );
    }
 
    /**

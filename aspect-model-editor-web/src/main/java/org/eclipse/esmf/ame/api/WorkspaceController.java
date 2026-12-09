@@ -101,7 +101,7 @@ public class WorkspaceController {
     *
     * @return HttpResponse containing the reset workspace configuration
     */
-   @Post( "/reset" )
+   @Post( uri = "/reset", consumes = MediaType.ALL )
    public HttpResponse<WorkspaceConfig> resetWorkspaces() {
       return HttpResponse.ok( workspaceConfigService.resetToDefault() );
    }

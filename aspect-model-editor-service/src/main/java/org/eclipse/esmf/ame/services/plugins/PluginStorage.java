@@ -130,7 +130,15 @@ public class PluginStorage {
     * @return the directory the archive of the plugin version is extracted to
     */
    public Path versionDirectory( final String id, final String version ) {
-      return pluginDirectory( id ).resolve( VERSIONS ).resolve( version );
+      if ( !PluginManifestReader.isValidVersion( version ) ) {
+         throw new IllegalArgumentException( "Invalid plugin version: " + version );
+      }
+      final Path versions = pluginDirectory( id ).resolve( VERSIONS );
+      final Path directory = versions.resolve( version ).normalize();
+      if ( !directory.startsWith( versions ) || !versions.equals( directory.getParent() ) ) {
+         throw new IllegalArgumentException( "Invalid plugin version: " + version );
+      }
+      return directory;
    }
 
    /**
@@ -222,8 +230,12 @@ public class PluginStorage {
    }
 
    private Path pluginDirectory( final String id ) {
-      final Path directory = pluginsPath.resolve( id ).normalize();
-      if ( !pluginsPath.normalize().equals( directory.getParent() ) ) {
+      if ( !PluginManifestReader.isValidId( id ) ) {
+         throw new IllegalArgumentException( "Invalid plugin id: " + id );
+      }
+      final Path base = pluginsPath.normalize();
+      final Path directory = base.resolve( id ).normalize();
+      if ( !directory.startsWith( base ) || !base.equals( directory.getParent() ) ) {
          throw new IllegalArgumentException( "Invalid plugin id: " + id );
       }
       return directory;

@@ -80,7 +80,8 @@ public class FileOperations {
     * @param filePath the file or directory path to be deleted
     * @throws FileHandlingException if an I/O error occurs during deletion
     */
-   public void deleteFileSafely( @Nonnull final Path filePath ) {
+   public void deleteFileSafely( @Nonnull final Path path ) {
+      final Path filePath = requireSafePath( path );
       try {
          if ( !Files.exists( filePath ) ) {
             LOG.debug( "File does not exist, skipping deletion: {}", filePath );
@@ -129,7 +130,8 @@ public class FileOperations {
     * @param filePath the path of the file to create
     * @throws IOException if an I/O error occurs during creation
     */
-   public void createFile( final Path filePath ) throws IOException {
+   public void createFile( final Path path ) throws IOException {
+      final Path filePath = requireSafePath( path );
       try {
          if ( Files.notExists( filePath.getParent() ) ) {
             Files.createDirectories( filePath.getParent() );
@@ -179,7 +181,8 @@ public class FileOperations {
     *
     * @param directory the directory to delete
     */
-   public void deleteDirectoryIfEmpty( @Nonnull final Path directory ) {
+   public void deleteDirectoryIfEmpty( @Nonnull final Path path ) {
+      final Path directory = requireSafePath( path );
       if ( !Files.isDirectory( directory ) ) {
          return;
       }
@@ -190,12 +193,27 @@ public class FileOperations {
                return;
             }
             for ( final Path systemFile : content ) {
-               Files.deleteIfExists( systemFile );
+               Files.deleteIfExists( requireSafePath( systemFile ) );
             }
          }
          Files.deleteIfExists( directory );
       } catch ( final IOException e ) {
          throw new UncheckedIOException( "Could not delete the directory " + directory, e );
       }
+   }
+
+   /**
+    * Normalizes a path and rejects any remaining path traversal sequences.
+    *
+    * @param path the path to check
+    * @return the absolute, normalized path
+    * @throws FileHandlingException if the path contains traversal sequences
+    */
+   static Path requireSafePath( @Nonnull final Path path ) {
+      final String normalized = path.toAbsolutePath().normalize().toString();
+      if ( normalized.contains( ".." ) ) {
+         throw new FileHandlingException( "Invalid path: contains path traversal patterns: " + path );
+      }
+      return Path.of( normalized );
    }
 }
