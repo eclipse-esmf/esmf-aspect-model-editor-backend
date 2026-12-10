@@ -302,7 +302,7 @@ public class PackageService {
 
             paths.filter( Files::isRegularFile ).filter( path -> path.toString().endsWith( ApplicationConstants.FileExtensions.TTL ) ).forEach( filePath -> {
                try {
-                  final ZipEntry zipEntry = new ZipEntry( targetModelPath.relativize( filePath ).toString() );
+                  final ZipEntry zipEntry = new ZipEntry( targetModelPath.relativize( filePath ).toString().replace( '\\', '/' ) );
                   zos.putNextEntry( zipEntry );
                   Files.copy( filePath, zos );
                   zos.closeEntry();
